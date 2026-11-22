@@ -1,6 +1,6 @@
 # AI Usage
 
-Shared SpaceXAI plan limits for Cursor, Grok Bot, and SuperGrok in one Omarchy bar panel: how much of the shared allowance you have used, when it resets, and a per-product breakdown.
+Shared SpaceXAI plan limits for Cursor, Grok Bot, and Chat in one Omarchy bar panel: how much of the shared allowance you have used, when it resets, and a per-product breakdown.
 
 ![AI Usage panel with sample numbers](preview.png)
 
@@ -22,19 +22,19 @@ omarchy bar move io.github.hurlydesousa.ai-usage --section right
 
 Click the `󰚩` icon to open the panel; Escape closes it. The refresh button fetches fresh numbers. While the panel is open it refreshes every five minutes, and opening it refreshes anything older than that.
 
-The panel shows one **SpaceXAI** meter for the shared Cursor / Grok Bot / SuperGrok allowance, then a **Usage breakdown** with each product's reading. Sign-ins already on this machine are what feed the numbers.
+The panel shows one **SpaceXAI** meter for the shared weekly allowance, then a **Usage breakdown** for Cursor, Grok Bot, and Chat. Sign-ins already on this machine are what feed the numbers.
 
 | Source | Needs | Reads | Asks |
 |---|---|---|---|
 | Cursor | Cursor, signed in | Cursor's session token from its `state.vscdb` | Cursor's usage dashboard (`api2.cursor.sh`) |
 | Grok Bot | Cursor, signed in | the same Cursor token | Cursor's usage dashboard, weekly Grok Bot allowance |
-| SuperGrok | the grok CLI after `grok login` | `~/.grok/auth.json` and local grok session logs | grok's billing endpoints (`cli-chat-proxy.grok.com`, `grok.com`) |
+| Chat (and plan shares) | the grok CLI after `grok login` | `~/.grok/auth.json` and local grok session logs | grok's billing endpoints (`cli-chat-proxy.grok.com`, `grok.com`) |
 
 Tokens only go to the service that issued them. Nothing is sent anywhere else.
 
 ## Renewing a lapsed grok sign-in (opt-in)
 
-The grok CLI renews its saved sign-in only while it runs, so a panel that just watches usage can find it expired within hours and stop updating SuperGrok. When that happens the section says how old its numbers are and offers **Renew this sign-in automatically**.
+The grok CLI renews its saved sign-in only while it runs, so a panel that just watches usage can find it expired within hours and stop updating the Chat / plan-share numbers. When that happens the section says how old its numbers are and offers **Renew this sign-in automatically**.
 
 Pressing it is your consent for AI Usage to renew that sign-in the way the app itself does (`auth.x.ai`) and to write the result back to `~/.grok/auth.json`. The file is replaced atomically and kept owner-only, and a newer sign-in the app saved in the meantime is never overwritten. Nothing is written before you press the button.
 

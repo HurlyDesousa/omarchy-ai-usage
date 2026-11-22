@@ -5,7 +5,7 @@
   "version": "0.7.1",
   "author": "Hurly",
   "license": "MIT",
-  "description": "Shared SpaceXAI plan limits for Cursor, Grok Bot, and SuperGrok in one bar panel, with a per-product usage breakdown.",
+  "description": "Shared SpaceXAI plan limits for Cursor, Grok Bot, and Chat in one bar panel, with a per-product usage breakdown.",
   "homepage": "https://github.com/HurlyDesousa/omarchy-ai-usage",
   "repository": "https://github.com/HurlyDesousa/omarchy-ai-usage",
   "keywords": [
@@ -24,7 +24,7 @@
   },
   "barWidget": {
     "displayName": "AI Usage",
-    "description": "Shared SpaceXAI plan usage with Cursor / Grok Bot / SuperGrok breakdown",
+    "description": "Shared SpaceXAI plan usage with Cursor / Grok Bot / Chat breakdown",
     "category": "AI",
     "allowMultiple": false,
     "defaultSection": "right"

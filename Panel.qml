@@ -22,7 +22,7 @@ Panel {
     property bool updatePending: false
     property bool showSettings: false
     property bool backgroundUpdateTried: false
-    readonly property string appVersion: "0.7.0"
+    readonly property string appVersion: "0.7.1"
 
     readonly property string pluginDir: {
         var s = String(Qt.resolvedUrl("."))
@@ -50,7 +50,8 @@ Panel {
     }
     readonly property color cursorBarFill: OmColor.accent
     readonly property color otherBarFill: themeForeground
-    readonly property color grokBotBarFill: OmColor.accent
+    // Slightly darker than Cursor so Grok Bot segments stay distinct in the breakdown.
+    readonly property color grokBotBarFill: Qt.darker(OmColor.accent, 1.35)
     readonly property color mutedCaption: OmColor.muted
 
     // Per-widget options live on this widget's entry in shell.json.
