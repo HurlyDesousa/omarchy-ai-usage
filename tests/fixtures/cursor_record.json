@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "cursor",
+  "name": "Cursor",
+  "updatedAt": "2026-11-28T09:00:00+00:00",
+  "ready": true,
+  "hasLocalStats": true,
+  "tierLabel": "Pro",
+  "usageStatusText": "",
+  "authHelpText": "",
+  "limits": [
+    {
+      "label": "Cursor Model Usage",
+      "title": "Included / Auto",
+      "percent": 0.42,
+      "resetsAt": "2099-12-01T00:00:00Z"
+    },
+    {
+      "label": "Other Model Usage / API",
+      "title": "API",
+      "percent": 0.1,
+      "resetsAt": "2099-12-01T00:00:00Z"
+    }
+  ],
+  "todayTotalTokens": 1200,
+  "todayPrompts": 4,
+  "todaySessions": 1,
+  "recentDays": [],
+  "modelUsage": {}
+}
