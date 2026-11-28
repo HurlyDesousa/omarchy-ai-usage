@@ -38,9 +38,8 @@ from ai_usage.record import (
 APP_VERSION = "0.7.1"
 
 
-# ── AI agent usage (Cursor / Grok Bot / SuperGrok / Claude) ─────────────────
-# Live sources live in LIVE_PROVIDERS (ai_usage.providers). Claude helpers
-# remain below but are not registered — deletion is a follow-up issue.
+# ── AI agent usage (Cursor / Grok Bot / SuperGrok) ──────────────────────────
+# Live sources live in LIVE_PROVIDERS (ai_usage.providers).
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state"))
 # Shared with Omarchy's own agent-usage collectors, which write here too.
 USAGE_STATE_DIR = STATE_HOME / "omarchy" / "agents" / "usage"
@@ -233,40 +232,6 @@ def _usage_write_record(agent_id: str, record: dict) -> None:
         tmp.replace(USAGE_STATE_DIR / f"{agent_id}.json")
     except Exception:
         pass
-
-
-def _usage_claude_collector() -> Path:
-    # Omarchy's own collector, by absolute path: a PATH search would let any
-    # file in ~/.local/bin stand in for it.
-    return Path(os.environ.get("OMARCHY_PATH") or "/usr/share/omarchy") / "bin" / "omarchy-agent-usage-claude"
-
-
-def _usage_run_claude_collector(*args: str) -> tuple[bool, str]:
-    collector = _usage_claude_collector()
-    if not collector.is_file():
-        return False, f"{collector} not found"
-    try:
-        proc = subprocess.run(
-            [str(collector), *args],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-    except Exception as exc:
-        return False, f"{collector.name}: {exc}"
-    record = (proc.stdout or "").strip()
-    if proc.returncode != 0 or not record:
-        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
-        return False, f"{collector.name}: {detail[-1] if detail else f'exit {proc.returncode}'}"
-    try:
-        parsed = json.loads(record)
-    except json.JSONDecodeError as exc:
-        return False, f"{collector.name}: invalid JSON ({exc})"
-    if not isinstance(parsed, dict):
-        return False, f"{collector.name}: unexpected record type"
-    _usage_write_record("claude", _usage_normalize_record("claude", parsed))
-    return True, ""
 
 
 def _usage_parse_updated_at(value: Any) -> float | None:
@@ -1687,186 +1652,6 @@ def _usage_pick_limit(limits: list[dict], *needles: str) -> dict | None:
     return None
 
 
-CLAUDE_TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
-CLAUDE_OAUTH_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
-CLAUDE_REFRESH_MARGIN_MS = 5 * 60 * 1000
-# Cloudflare in front of the token endpoint bans Python's default User-Agent (error 1010).
-CLAUDE_USER_AGENT = f"omarchy-ai-usage/{APP_VERSION}"
-
-
-def _usage_claude_credentials_path() -> Path:
-    base = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
-    return Path(os.path.expanduser(base)) / ".credentials.json"
-
-
-def _usage_claude_refresh_login() -> bool:
-    """Renew Claude Code's sign-in the way Claude Code does. Never logs tokens.
-
-    Claude Code only refreshes while it runs, so a panel that just watches
-    usage would find the token lapsed within hours and stop updating.
-    """
-    if not _usage_consented("claude"):
-        return False
-    path = _usage_claude_credentials_path()
-    with _usage_renewal_lock("claude") as held:
-        if not held:
-            return False
-        try:
-            login = json.loads(path.read_text(encoding="utf-8")).get("claudeAiOauth")
-        except Exception:
-            return False
-        if not isinstance(login, dict):
-            return False
-        refresh = str(login.get("refreshToken") or "").strip()
-        if not refresh or _usage_number(login.get("expiresAt")) - CLAUDE_REFRESH_MARGIN_MS > time.time() * 1000:
-            return False
-
-        body = {"grant_type": "refresh_token", "refresh_token": refresh, "client_id": CLAUDE_OAUTH_CLIENT_ID}
-        scopes = login.get("scopes")
-        if isinstance(scopes, list) and scopes:
-            body["scope"] = " ".join(str(scope) for scope in scopes)
-        request = urllib.request.Request(
-            CLAUDE_TOKEN_URL,
-            data=json.dumps(body).encode("utf-8"),
-            method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "User-Agent": CLAUDE_USER_AGENT,
-            },
-        )
-        with _usage_hold_signals():
-            try:
-                with _usage_urlopen(request, timeout=30) as response:
-                    payload = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
-            except Exception:
-                return False
-        if not isinstance(payload, dict):
-            return False
-        access = str(payload.get("access_token") or "").strip()
-        try:
-            expires_in = float(payload.get("expires_in") or 0)
-        except (TypeError, ValueError):
-            expires_in = 0.0
-        if not access or expires_in <= 0:
-            return False
-
-        # A Claude Code that renewed meanwhile holds the newer pair; keep it.
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            return False
-        current = data.get("claudeAiOauth") if isinstance(data, dict) else None
-        if not isinstance(current, dict) or current.get("refreshToken") != refresh:
-            return False
-        now_ms = time.time() * 1000
-        current["accessToken"] = access
-        current["refreshToken"] = str(payload.get("refresh_token") or refresh)
-        current["expiresAt"] = int(now_ms + expires_in * 1000)
-        refresh_life = _usage_number(payload.get("refresh_token_expires_in"))
-        if refresh_life > 0:
-            current["refreshTokenExpiresAt"] = int(now_ms + refresh_life * 1000)
-        scope = payload.get("scope")
-        if isinstance(scope, str) and scope.strip():
-            current["scopes"] = scope.split()
-
-        try:
-            _usage_write_private_json(path, data)
-        except OSError:
-            return False
-        return True
-
-
-CLAUDE_SCOPED_WINDOWS = (
-    (" Session", "Current session"),
-    (" Weekly", "Current week"),
-    (" Monthly", "Current month"),
-)
-
-
-def _usage_claude_reset_caption(resets_at: Any) -> str:
-    """Windows closing within a day read better as a clock time than a date."""
-    reset_ts = _usage_parse_updated_at(resets_at)
-    if reset_ts is None:
-        return ""
-    seconds_left = reset_ts - time.time()
-    if seconds_left <= 0:
-        return ""
-    if seconds_left >= 86400:
-        return _usage_reset_caption(resets_at)
-    reset_local = time.localtime(reset_ts)
-    clock = time.strftime("%H:%M", reset_local)
-    if reset_local[:3] != time.localtime()[:3]:
-        clock = "tomorrow " + clock
-    minutes = int(seconds_left // 60)
-    if minutes < 1:
-        return f"Resets {clock}"
-    if minutes < 60:
-        return f"Resets {clock} ({minutes} min left)"
-    return f"Resets {clock} ({minutes // 60} h {minutes % 60} min left)"
-
-
-def _usage_claude_panel_limits(limits: list[dict]) -> list[dict]:
-    """Map omarchy-agent-usage-claude windows onto claude.ai's usage wording."""
-    rows: list[dict] = []
-    for entry in limits:
-        percent = _usage_limit_percent(entry)
-        if percent is None:
-            continue
-        label = str(entry.get("title") or entry.get("label") or "").strip()
-        bar_style = "accent"
-        if label.startswith("Session ("):
-            label = "Current session"
-        elif label.startswith("Weekly ("):
-            label = "Current week · All models"
-        else:
-            # Model-scoped windows arrive as "<model> <Window>", e.g. "Opus 5 Weekly".
-            for suffix, window in CLAUDE_SCOPED_WINDOWS:
-                if label.endswith(suffix) and len(label) > len(suffix):
-                    label = f"{window} · {label[: -len(suffix)].strip()}"
-                    break
-            bar_style = "muted"
-        resets_at = entry.get("resetsAt")
-        rows.append(
-            _usage_panel_limit(
-                label or "Usage",
-                percent,
-                bar_style=bar_style,
-                caption=_usage_claude_reset_caption(resets_at),
-                resets_at=resets_at,
-            )
-        )
-    return rows
-
-
-def _usage_claude_checked_ago() -> str:
-    cache = (
-        Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache")))
-        / "omarchy" / "agent-usage" / "claude-limits.json"
-    )
-    try:
-        fetched = float(json.loads(cache.read_text(encoding="utf-8")).get("fetchedAtMs") or 0) / 1000
-    except Exception:
-        return ""
-    if fetched <= 0:
-        return ""
-    minutes = max(0, int((time.time() - fetched) // 60))
-    if minutes < 60:
-        return f"{minutes} min ago"
-    if minutes < 48 * 60:
-        return f"{minutes // 60} h ago"
-    return f"{minutes // 1440} days ago"
-
-
-def _usage_claude_notice(usage_status: str, panel_limits: list[dict]) -> str:
-    """The collector keeps its last numbers once the sign-in lapses; say so."""
-    if not panel_limits or usage_status.lower() != "sign-in expired":
-        return ""
-    ago = _usage_claude_checked_ago()
-    checked = f"Last checked {ago}" if ago else "Last known numbers"
-    return f"{checked}: Claude Code's sign-in expired. Start Claude Code or run `claude auth login` to refresh."
-
-
 def _usage_grok_sign_in_lapsed() -> bool:
     token, _user_id = _usage_grok_auth_creds()
     return bool(token) and _usage_jwt_is_expired(token)
@@ -1930,23 +1715,12 @@ def _usage_panel_agent(agent_id: str, record: dict | None) -> dict:
         )
         display_name = str(record.get("name") or provider.name)
     else:
-        # Dormant paths (e.g. Claude) keep their dedicated helpers until the follow-up deletion.
-        panel_limits = _usage_claude_panel_limits(raw_limits) if agent_id == "claude" else raw_limits
+        # Unknown / unregistered agent_id: pass through raw limits without a provider adapter.
+        panel_limits = raw_limits
         usage_status = str(record.get("usageStatusText") or "").strip()
         auth_help = str(record.get("authHelpText") or "").strip()
-        if agent_id == "claude":
-            auth_help = auth_help.replace(" Local Claude Code stats are still shown.", "")
-            if usage_status.lower() == "waiting for auth":
-                auth_help = "Start Claude Code or run `claude auth login`."
-            notice = _usage_claude_notice(usage_status, panel_limits)
-            renew_offered = (
-                agent_id in RENEWABLE_SIGN_INS
-                and not _usage_consented(agent_id)
-                and usage_status.lower() == "sign-in expired"
-            )
-        else:
-            notice = ""
-            renew_offered = False
+        notice = ""
+        renew_offered = False
         display_name = str(record.get("name") or AGENT_USAGE_NAMES.get(agent_id, agent_id))
     ready = record.get("ready") is True
     has_stats = record.get("hasLocalStats") is True or bool(record.get("modelUsage"))
