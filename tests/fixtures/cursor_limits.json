@@ -1,0 +1,14 @@
+[
+  {
+    "label": "Cursor Model Usage",
+    "title": "Included / Auto",
+    "percent": 0.42,
+    "resetsAt": "2099-12-01T00:00:00Z"
+  },
+  {
+    "label": "Other Model Usage / API",
+    "title": "API",
+    "percent": 0.1,
+    "resetsAt": "2099-12-01T00:00:00Z"
+  }
+]

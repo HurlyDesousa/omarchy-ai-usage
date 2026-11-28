@@ -1,0 +1,13 @@
+[project]
+name = "omarchy-ai-usage"
+version = "0.7.1"
+description = "Shared SpaceXAI plan limits for Cursor, Grok Bot, and Chat"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
