@@ -1,4 +1,4 @@
-"""Live usage providers (Cursor, Grok Bot, SuperGrok). Claude is intentionally omitted."""
+"""Live usage providers (Cursor, Grok Bot, SuperGrok)."""
 
 from __future__ import annotations
 
