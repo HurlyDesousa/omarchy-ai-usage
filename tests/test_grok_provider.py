@@ -39,9 +39,9 @@ def test_normalize_auth_help_initialize_and_limits():
 
 def test_sign_in_lapsed(monkeypatch):
     provider = GrokProvider()
-    monkeypatch.setattr("ai_usage.engine._usage_grok_sign_in_lapsed", lambda: True)
+    monkeypatch.setattr("ai_usage.providers.grok._usage_grok_sign_in_lapsed", lambda: True)
     assert provider.sign_in_lapsed("") is True
-    monkeypatch.setattr("ai_usage.engine._usage_grok_sign_in_lapsed", lambda: False)
+    monkeypatch.setattr("ai_usage.providers.grok._usage_grok_sign_in_lapsed", lambda: False)
     assert provider.sign_in_lapsed("") is False
 
 
@@ -63,7 +63,7 @@ def test_collect_to_record(monkeypatch):
             "planShares": [{"id": "chat", "label": "Chat", "percent": 0.1}],
         }
     )
-    monkeypatch.setattr("ai_usage.engine._usage_collect_grok_local", lambda: dict(fake))
+    monkeypatch.setattr("ai_usage.providers.grok._usage_collect_grok_local", lambda: dict(fake))
     record = provider.collect()
     assert record["id"] == "grok"
     assert record["tierLabel"] == "SuperGrok"

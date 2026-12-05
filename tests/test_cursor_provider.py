@@ -52,7 +52,7 @@ def test_collect_to_record(monkeypatch, load_fixture):
     def fake_collect():
         return dict(expected)
 
-    monkeypatch.setattr("ai_usage.engine._usage_collect_cursor", fake_collect)
+    monkeypatch.setattr("ai_usage.providers.cursor._usage_collect_cursor", fake_collect)
     record = provider.collect()
     assert record["id"] == "cursor"
     assert record["ready"] is True
