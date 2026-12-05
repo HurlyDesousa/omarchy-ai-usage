@@ -21,6 +21,23 @@ class UsageProvider(ABC):
     stale_seconds: int = 300
     renew_help: str = ""
 
+    def __init__(
+        self,
+        *,
+        parse_updated_at: Callable[[Any], float | None] | None = None,
+        ago: Callable[[float], str] | None = None,
+        stale_seconds: int | None = None,
+        renew_help: str | None = None,
+    ) -> None:
+        if parse_updated_at is not None:
+            self.parse_updated_at = parse_updated_at
+        if ago is not None:
+            self.ago = ago
+        if stale_seconds is not None:
+            self.stale_seconds = stale_seconds
+        if renew_help is not None:
+            self.renew_help = renew_help
+
     @abstractmethod
     def collect(self) -> dict[str, Any]:
         """Fetch/build a Usage Record for this source (may touch disk/network)."""
@@ -30,10 +47,9 @@ class UsageProvider(ABC):
         """Turn raw limit rows into the captioned rows the panel shows."""
 
     def normalize_auth_help(self, record: dict) -> tuple[str, str]:
+        """Providers override when they rewrite Initialize / missing-auth copy."""
         usage_status = str(record.get("usageStatusText") or "").strip()
         auth_help = str(record.get("authHelpText") or "").strip()
-        if auth_help.lower() == "initialize":
-            auth_help = "Sign in to Cursor on this machine, then refresh."
         return usage_status, auth_help
 
     def sign_in_lapsed(self, usage_status: str) -> bool:

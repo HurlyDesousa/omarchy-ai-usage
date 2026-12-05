@@ -56,7 +56,7 @@ def test_collect_to_record(monkeypatch):
             "limits": [{"label": "Weekly usage", "percent": 0.55}],
         }
     )
-    monkeypatch.setattr("ai_usage.engine._usage_collect_grokbot", lambda: dict(fake))
+    monkeypatch.setattr("ai_usage.providers.grokbot._usage_collect_grokbot", lambda: dict(fake))
     record = provider.collect()
     assert record["id"] == "grokbot"
     assert record["ready"] is True
