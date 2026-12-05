@@ -122,3 +122,22 @@ def test_providers_own_distinct_renew_help():
     # Grok Bot is Cursor-auth gated; renew copy is intentionally the Cursor path.
     assert grokbot.renew_help == cursor.renew_help
     assert grok.renew_help != cursor.renew_help
+
+
+def test_grok_home_uses_os_environ(monkeypatch, tmp_path):
+    """Regression: _usage_grok_home reads GROK_HOME via os.environ (needs import os)."""
+    from ai_usage.providers import grok as grok_mod
+
+    monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok-home"))
+    home = grok_mod._usage_grok_home()
+    assert home == tmp_path / "grok-home"
+
+    # Collect must not NameError on os before reading sessions/billing.
+    monkeypatch.setattr(
+        grok_mod,
+        "_usage_grok_billing_snapshot",
+        lambda: {"signed_in": False, "percent": None, "resets_at": "", "tier": "SuperGrok"},
+    )
+    record = grok_mod._usage_collect_grok_local()
+    assert record["id"] == "grok"
+    assert "not loaded" in record["usageStatusText"].lower()
